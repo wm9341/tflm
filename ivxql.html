@@ -276,10 +276,6 @@
         <div class="tab-content" id="database-tab">
           <h2>机场数据库</h2>
           <input type="text" class="search-box" id="searchAirport" placeholder="搜索机场名称、ICAO、IATA或城市...">
-          <div class="btn-group">
-            <button class="secondary" id="addAirportBtn">添加机场</button>
-            <button class="danger" id="clearDatabaseBtn"> 清空数据库（请勿清空）</button>
-          </div>
           <div class="airport-list" id="airportList"></div>
         </div>
       </div>
@@ -1945,8 +1941,16 @@
 
     // 初始化地图
     const map = L.map('map').setView([30, 0], 2);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    // 使用高德卫星地图
+    L.tileLayer('https://webst04.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', {
+      attribution: '高德地图',
+      opacity: 1.0
+    }).addTo(map);
+    
+    // 添加高德中文路网和地名标签图层（放在卫星地图之上）
+    L.tileLayer('https://webst04.is.autonavi.com/appmaptile?x={x}&y={y}&z={z}&lang=zh_cn&size=1&scale=1&style=8', {
+      attribution: '高德地图',
+      opacity: 1.0
     }).addTo(map);
 
     // 航线变量
@@ -2000,6 +2004,12 @@
     function updateSelectedCountries(e) {
       const country = e.target.value;
       if (e.target.checked) {
+        // 检查是否已经选择了两个国家，如果是则阻止选择第三个
+        if (selectedCountries.length >= 2 && !selectedCountries.includes(country)) {
+          e.target.checked = false;
+          alert('最多只能选择两个国家！');
+          return;
+        }
         if (!selectedCountries.includes(country)) {
           selectedCountries.push(country);
         }
@@ -2037,9 +2047,12 @@
           <div class="airport-code">ICAO: ${airport.icao} | IATA: ${airport.iata}</div>
           <div class="airport-location">${airport.city}, ${airport.country}</div>
         `;
+        
+        // 添加地图点击事件
         airportEl.addEventListener('click', () => {
           map.setView([airport.lat, airport.lng], 10);
         });
+        
         airportListEl.appendChild(airportEl);
       });
     }
@@ -2060,6 +2073,9 @@
         fromSelect.appendChild(option.cloneNode(true));
         toSelect.appendChild(option);
       });
+      
+      // 设置出发机场默认值为ZBAA（北京首都国际机场）
+      fromSelect.value = 'ZBAA';
     }
 
     // 计算两点间距离（大圆距离，单位：公里）
@@ -2076,24 +2092,12 @@
     }
 
     // 绘制航线
-    function drawRouteOnMap(from, to) {const route = L.polyline([from, to], {
-    color: 'blue',   // 线的颜色
-    weight: 3,       // 线的宽度
-    opacity: 0.8     // 透明度
-}).addTo(map);
-map.fitBounds(route.getBounds());
-
+    function drawRouteOnMap(from, to) {
       // 清除之前的标记和航线
-      async function updateRoute(newFrom, newTo) {
-  if (fromMarker) map.removeLayer(fromMarker);
-  if (toMarker) map.removeLayer(toMarker);
-  if (routeLine) map.removeLayer(routeLine);
-  const fromCoords = await fetchFromCoords(newFrom);
-  const toCoords = await fetchToCoords(newTo);
-  fromMarker = L.marker(fromCoords).addTo(map);
-  toMarker = L.marker(toCoords).addTo(map);
-  routeLine = L.polyline([fromCoords, toCoords]).addTo(map);
-      }
+      if (fromMarker) map.removeLayer(fromMarker);
+      if (toMarker) map.removeLayer(toMarker);
+      if (routeLine) map.removeLayer(routeLine);
+      if (currentRoute) map.removeLayer(currentRoute);
       
       // 添加起点和终点标记
       fromMarker = L.marker([from.lat, from.lng], {
@@ -2103,7 +2107,7 @@ map.fitBounds(route.getBounds());
           iconSize: [30, 30]
         })
       }).addTo(map)
-        .bindPopup(`<b>出发机场</b><br>${from.name} (${from.icao})`);
+        .bindPopup(`<b>出发机场</b><br>${from.name} (${from.icao})<br>${from.city}, ${from.country}`);
       
       toMarker = L.marker([to.lat, to.lng], {
         icon: L.divIcon({
@@ -2112,23 +2116,38 @@ map.fitBounds(route.getBounds());
           iconSize: [30, 30]
         })
       }).addTo(map)
-        .bindPopup(`<b>到达机场</b><br>${to.name} (${to.icao})`);
+        .bindPopup(`<b>到达机场</b><br>${to.name} (${to.icao})<br>${to.city}, ${to.country}`);
       
-      // 绘制曲线航线（大圆航线）
-      routeLine = L.curve(
-        [
-          'M', [from.lat, from.lng],
-          'C', [from.lat + (to.lat - from.lat) * 0.5, from.lng + (to.lng - from.lng) * 0.5],
-          [from.lat + (to.lat - from.lat) * 0.5, from.lng + (to.lng - from.lng) * 0.5],
-          [to.lat, to.lng]
-        ],
-        {
-          color: '#1a73e8',
-          weight: 3,
-          dashArray: '5, 5',
-          opacity: 0.7
-        }
-      ).addTo(map);
+      // 添加标准的直线航线
+      currentRoute = L.polyline([
+        [from.lat, from.lng], 
+        [to.lat, to.lng]
+      ], {
+        color: '#1a73e8',
+        weight: 3,
+        opacity: 0.8
+      }).addTo(map);
+      
+      // 尝试绘制曲线航线（大圆航线）作为额外显示
+      try {
+        routeLine = L.curve(
+          [
+            'M', [from.lat, from.lng],
+            'C', [from.lat + (to.lat - from.lat) * 0.5, from.lng + (to.lng - from.lng) * 0.5],
+            [from.lat + (to.lat - from.lat) * 0.5, from.lng + (to.lng - from.lng) * 0.5],
+            [to.lat, to.lng]
+          ],
+          {
+            color: '#34a853',
+            weight: 2,
+            dashArray: '5, 5',
+            opacity: 0.5
+          }
+        ).addTo(map);
+      } catch (e) {
+        // 如果曲线航线绘制失败，则只使用直线航线
+        console.log('曲线航线绘制失败，使用直线航线');
+      }
       
       // 调整地图视图以显示整个航线
       map.fitBounds([
@@ -2255,73 +2274,10 @@ map.fitBounds(route.getBounds());
       toSelect.value = temp;
     }
 
-    // 添加新机场
-    function addNewAirport() {
-      const name = prompt('请输入机场名称:');
-      if (!name) return;
-      
-      const icao = prompt('请输入ICAO代码(4个字母):');
-      if (!icao || icao.length !== 4) {
-        alert('ICAO代码必须是4个字母！');
-        return;
-      }
-      
-      const iata = prompt('请输入IATA代码(3个字母):');
-      if (!iata || iata.length !== 3) {
-        alert('IATA代码必须是3个字母！');
-        return;
-      }
-      
-      const city = prompt('请输入城市名称:');
-      if (!city) return;
-      
-      const country = prompt('请输入国家名称:');
-      if (!country) return;
-      
-      const latStr = prompt('请输入纬度(例如: 31.1979):');
-      const lngStr = prompt('请输入经度(例如: 121.3364):');
-      
-      const lat = parseFloat(latStr);
-      const lng = parseFloat(lngStr);
-      
-      if (isNaN(lat) || isNaN(lng)) {
-        alert('无效的经纬度！');
-        return;
-      }
-      
-      // 检查ICAO是否已存在
-      if (airports.some(a => a.icao === icao)) {
-        alert('该ICAO代码已存在！');
-        return;
-      }
-      
-      const newAirport = {
-        icao,
-        iata,
-        name,
-        city,
-        country,
-        lat,
-        lng
-      };
-      
-      airports.push(newAirport);
-      renderAirportList();
-      renderAirportSelects();
-      renderCountryCheckboxes();
-      alert('机场添加成功！');
-    }
+    
 
-    // 清空机场数据库
-    function clearAirportDatabase() {
-      if (confirm('确定要清空机场数据库吗？此操作不可撤销！')) {
-        airports = [];
-        renderAirportList();
-        renderAirportSelects();
-        renderCountryCheckboxes();
-        alert('机场数据库已清空！');
-      }
-    }
+
+
 
     // 切换标签页
     function setupTabSwitching() {
@@ -2358,11 +2314,7 @@ map.fitBounds(route.getBounds());
         renderAirportList(e.target.value);
       });
       
-      // 绑定添加机场按钮事件
-      document.getElementById('addAirportBtn').addEventListener('click', addNewAirport);
-      
-      // 绑定清空数据库按钮事件
-      document.getElementById('clearDatabaseBtn').addEventListener('click', clearAirportDatabase);
+
       
       // 设置标签页切换
       setupTabSwitching();
