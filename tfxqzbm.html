@@ -1,0 +1,2329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>✈️ 天府联盟航线抽取器            
+  </title>
+  <!-- Leaflet地图库 -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- 航线绘制插件 -->
+  <script src="https://unpkg.com/leaflet.curve@0.5.0/src/leaflet.curve.js"></script>
+  <style>
+    :root {
+      --primary-color: #1a73e8;
+      --secondary-color: #34a853;
+      --accent-color: #fbbc05;
+      --danger-color: #ea4335;
+    }
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0;
+      padding: 0;
+      background: #f5f7fa;
+      color: #333;
+    }
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    header {
+      background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+      color: white;
+      padding: 20px;
+      text-align: center;
+      border-radius: 8px 8px 0 0;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+    h1 {
+      margin: 0;
+      font-size: 2.2em;
+    }
+    .subtitle {
+      margin-top: 5px;
+      font-weight: normal;
+      opacity: 0.9;
+    }
+    .content {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+    .panel {
+      flex: 1;
+      min-width: 300px;
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    .map-container {
+      flex: 2;
+      min-width: 300px;
+      height: 600px;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    #map {
+      width: 100%;
+      height: 100%;
+      border-radius: 8px;
+    }
+    button {
+      background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      font-size: 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.3s;
+      width: 100%;
+      margin-top: 10px;
+      font-weight: bold;
+    }
+    button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    button.secondary {
+      background: linear-gradient(135deg, #5f6368, #80868b);
+    }
+    button.danger {
+      background: linear-gradient(135deg, var(--danger-color), #f28b82);
+    }
+    .route-info {
+      margin-top: 20px;
+      padding: 15px;
+      background: #f8f9fa;
+      border-radius: 8px;
+      border-left: 4px solid var(--primary-color);
+    }
+    .airport {
+      margin: 10px 0;
+      padding: 15px;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      border-left: 4px solid var(--accent-color);
+    }
+    .airport-title {
+      font-weight: bold;
+      font-size: 1.1em;
+      color: var(--primary-color);
+    }
+    .airport-code {
+      font-family: monospace;
+      color: #555;
+      margin: 5px 0;
+    }
+    .airport-location {
+      color: #777;
+      font-size: 0.9em;
+    }
+    .distance {
+      margin-top: 10px;
+      padding: 15px;
+      background: #e8f0fe;
+      border-radius: 8px;
+      text-align: center;
+      font-weight: bold;
+      color: var(--primary-color);
+    }
+    .airport-list {
+      max-height: 300px;
+      overflow-y: auto;
+      margin-top: 20px;
+      border: 1px solid #eee;
+      border-radius: 4px;
+      padding: 10px;
+    }
+    .airport-item {
+      padding: 10px;
+      border-bottom: 1px solid #eee;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .airport-item:hover {
+      background: #f0f8ff;
+    }
+    .search-box {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      margin-bottom: 10px;
+      font-size: 16px;
+    }
+    .tab-container {
+      display: flex;
+      margin-bottom: 15px;
+    }
+    .tab {
+      padding: 10px 15px;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      transition: all 0.3s;
+    }
+    .tab.active {
+      border-bottom: 3px solid var(--primary-color);
+      font-weight: bold;
+      color: var(--primary-color);
+    }
+    .tab-content {
+      display: none;
+    }
+    .tab-content.active {
+      display: block;
+    }
+    .country-filter {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+    .country-checkbox {
+      display: none;
+    }
+    .country-label {
+      padding: 8px 12px;
+      background: #f1f3f4;
+      border-radius: 20px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .country-checkbox:checked + .country-label {
+      background: var(--primary-color);
+      color: white;
+    }
+    .form-group {
+      margin-bottom: 15px;
+    }
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: bold;
+    }
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+    .btn-group {
+      display: flex;
+      gap: 10px;
+    }
+    .btn-group button {
+      flex: 1;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>✈️ 天府联盟航线抽取器</h1>
+      <p class="subtitle">此抽签器由天府联盟制作</p>
+    <p class="subtitle">©️｜天府联盟｜｜飞梦集团｜西南虚拟航空公司</p>
+    </header>
+    
+    <div class="content">
+      <div class="panel">
+        <div class="tab-container">
+          <div class="tab active" data-tab="random">随机抽签</div>
+          <div class="tab" data-tab="custom">自定义航线</div>
+          <div class="tab" data-tab="database">机场数据库</div>
+        </div>
+        
+        <div class="tab-content active" id="random-tab">
+          <h2>随机航线抽签</h2>
+          <div class="country-filter">
+            <h3>选择国家范围:</h3>
+            <!-- 国家复选框将通过JS动态生成 -->
+            <div id="countryCheckboxes"></div>
+          </div>
+          <button id="drawRouteBtn">🎲 随机抽取航线</button>
+          
+          <div class="route-info" id="routeInfo">
+            <p>点击上方按钮开始抽签</p>
+          </div>
+          
+          <div class="distance" id="distanceInfo"></div>
+        </div>
+        
+        <div class="tab-content" id="custom-tab">
+          <h2>自定义航线</h2>
+          <div class="form-group">
+            <label for="fromAirport">出发机场:</label>
+            <select id="fromAirport"></select>
+          </div>
+          <div class="form-group">
+            <label for="toAirport">到达机场:</label>
+            <select id="toAirport"></select>
+          </div>
+          <div class="btn-group">
+            <button id="drawCustomRouteBtn">绘制自定义航线</button>
+            <button class="secondary" id="swapAirportsBtn">↔ 交换机场</button>
+          </div>
+        </div>
+        
+        <div class="tab-content" id="database-tab">
+          <h2>机场数据库</h2>
+          <input type="text" class="search-box" id="searchAirport" placeholder="搜索机场名称、ICAO、IATA或城市...">
+          <div class="airport-list" id="airportList"></div>
+        </div>
+      </div>
+      
+      <div class="map-container">
+        <div id="map"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 扩展的机场数据库（包含ICAO、IATA、名称、城市、国家、经纬度）
+    let airports = [
+      // 亚洲机场
+      {
+        icao: "ZSSS",
+        iata: "SHA",
+        name: "上海虹桥国际机场",
+        city: "上海",
+        country: "中国",
+        lat: 31.1979,
+        lng: 121.3364
+      },
+      {
+        icao: "ZSPD",
+        iata: "PVG",
+        name: "上海浦东国际机场",
+        city: "上海",
+        country: "中国",
+        lat: 31.1434,
+        lng: 121.8052
+      },
+      {
+        icao: "ZBAA",
+        iata: "PEK",
+        name: "北京首都国际机场",
+        city: "北京",
+        country: "中国",
+        lat: 40.0799,
+        lng: 116.6031
+      },
+      {
+        icao: "ZGGG",
+        iata: "CAN",
+        name: "广州白云国际机场",
+        city: "广州",
+        country: "中国",
+        lat: 23.3924,
+        lng: 113.2988
+      },
+      {
+        icao: "ZUCK",
+        iata: "CTU",
+        name: "成都双流国际机场",
+        city: "成都",
+        country: "中国",
+        lat: 30.5785,
+        lng: 103.9467
+      },
+      {
+        icao: "RJTT",
+        iata: "HND",
+        name: "东京羽田国际机场",
+        city: "东京",
+        country: "日本",
+        lat: 35.5533,
+        lng: 139.7811
+      },
+      {
+        icao: "WSSS",
+        iata: "SIN",
+        name: "新加坡樟宜国际机场",
+        city: "新加坡",
+        country: "新加坡",
+        lat: 1.3592,
+        lng: 103.9893
+      },
+      {
+        icao: "VHHH",
+        iata: "HKG",
+        name: "香港国际机场",
+        city: "香港",
+        country: "中国",
+        lat: 22.3089,
+        lng: 113.9147
+      },
+      {
+        icao: "RCTP",
+        iata: "TPE",
+        name: "台北桃园国际机场",
+        city: "台北",
+        country: "中国台湾",
+        lat: 25.0777,
+        lng: 121.2328
+      },
+      {
+        icao: "VTBS",
+        iata: "BKK",
+        name: "曼谷素万那普国际机场",
+        city: "曼谷",
+        country: "泰国",
+        lat: 13.6811,
+        lng: 100.7475
+      },
+      {icao: "ZWWW",
+        iata: "URC",
+        name: "乌鲁木齐天山国际机场",
+        city: "乌鲁木齐",
+        country: "中国",
+        lat:43.9000 ,
+        lng:87.4667 
+      },
+      {
+        icao: "ZBTJ",
+        iata: "TSN",
+        name: "天津滨海国际机场",
+        city: "天津",
+        country: "中国",
+        lat:39.1244 ,
+        lng:117.3462 
+      },
+      {
+        icao: "ZBSJ",
+        iata: "SJW",
+        name: "石家庄正定国际机场",
+        city: "河北石家庄",
+        country: "中国",
+        lat:38.2926 ,
+        lng:114.6658 
+      },
+      {
+        icao:"ZBHH",
+        iata:"HET",
+        name:"呼和浩特白塔国际机场",
+        city:"内蒙古呼和浩特",
+        country:"中国",
+        lat:40.8418,
+        lng:111.8035
+      },
+      {
+        icao:"ZBYN",
+        iata:"TYN",
+        name:"太原武宿国际机场",
+        city:"山西太原",
+        country:"中国",
+        lat:37.9178,
+        lng:112.5878
+      },
+      {
+        icao:"ZYHB",
+        iata:"HRB",
+        name:"哈尔滨太平国际机场",
+        city:"黑龙江哈尔滨",
+        country:"中国",
+        lat:45.6121,
+        lng:126.5253
+      },
+      {
+        icao:"ZYTX",
+        iata:"SHE",
+        name:"沈阳桃仙国际机场",
+        city:"辽宁沈阳",
+        country:"中国",
+        lat:41.7922,
+        lng:123.4829
+      },
+      {
+    "icao": "ZYTL",
+    "iata": "DLC",
+    "name": "大连周水子国际机场",
+    "city": "辽宁大连",
+    "country": "中国",
+    "lat": 38.9693,
+    "lng": 121.5381
+  },
+  {
+    "icao": "ZYJZ",
+    "iata": "JNZ",
+    "name": "锦州锦州湾国际机场",
+    "city": "辽宁锦州",
+    "country": "中国",
+    "lat": 41.1088,
+    "lng": 121.0717
+  },
+  {
+    "icao": "ZSHC",
+    "iata": "HGH",
+    "name": "杭州萧山国际机场",
+    "city": "浙江杭州",
+    "country": "中国",
+    "lat": 30.2375,
+    "lng": 120.4608
+  },
+  {
+    "icao": "ZSNJ",
+    "iata": "NKG",
+    "name": "南京禄口国际机场",
+    "city": "江苏南京",
+    "country": "中国",
+    "lat": 31.7437,
+    "lng": 118.8629
+  },
+  {
+    "icao": "ZSQD",
+    "iata": "TAO",
+    "name": "青岛胶东国际机场",
+    "city": "山东青岛",
+    "country": "中国",
+    "lat": 36.2661,
+    "lng": 120.3785
+  },
+  {
+    "icao": "ZSJN",
+    "iata": "TNA",
+    "name": "济南遥墙国际机场",
+    "city": "山东济南",
+    "country": "中国",
+    "lat": 36.8608,
+    "lng": 117.2127
+  },
+  {
+    "icao": "ZGHY",
+    "iata": "YNT",
+    "name": "烟台蓬莱国际机场",
+    "city": "山东烟台",
+    "country": "中国",
+    "lat": 37.8181,
+    "lng": 121.3697
+  },
+  {
+    "icao": "ZSGZ",
+    "iata": "KOW",
+    "name": "赣州黄金机场",
+    "city": "江西赣州",
+    "country": "中国",
+    "lat": 25.8233,
+    "lng": 114.9139
+  },
+  {
+    "icao": "ZGSZ",
+    "iata": "SZX",
+    "name": "深圳宝安国际机场",
+    "city": "广东深圳",
+    "country": "中国",
+    "lat": 22.6393,
+    "lng": 113.8101
+  },
+  {
+    "icao": "ZGSD",
+    "iata": "SWA",
+    "name": "揭阳潮汕国际机场",
+    "city": "广东揭阳",
+    "country": "中国",
+    "lat": 23.4583,
+    "lng": 116.6314
+  },
+  {
+    "icao": "ZHCC",
+    "iata": "CGO",
+    "name": "郑州新郑国际机场",
+    "city": "河南郑州",
+    "country": "中国",
+    "lat": 34.5387,
+    "lng": 113.8349
+  },
+  {
+    "icao": "ZHLY",
+    "iata": "LYA",
+    "name": "洛阳北郊机场",
+    "city": "河南洛阳",
+    "country": "中国",
+    "lat": 34.7703,
+    "lng": 112.4345
+  },
+  {
+    "icao": "ZGHA",
+    "iata": "CSX",
+    "name": "长沙黄花国际机场",
+    "city": "湖南长沙",
+    "country": "中国",
+    "lat": 28.1856,
+    "lng": 113.2270
+  },
+  {
+    "icao": "ZGYY",
+    "iata": "LLF",
+    "name": "张家界荷花国际机场",
+    "city": "湖南张家界",
+    "country": "中国",
+    "lat": 29.1249,
+    "lng": 110.4822
+  },
+  {
+    "icao": "ZGNH",
+    "iata": "WUH",
+    "name": "武汉天河国际机场",
+    "city": "湖北武汉",
+    "country": "中国",
+    "lat": 30.7838,
+    "lng": 114.2081
+  },
+  {
+    "icao": "ZHSY",
+    "iata": "XFN",
+    "name": "信阳明港机场",
+    "city": "河南信阳",
+    "country": "中国",
+    "lat": 32.6911,
+    "lng": 114.0728
+  },
+  {
+    "icao": "ZUTF",
+    "iata": "TFU",
+    "name": "成都天府国际机场",
+    "city": "四川成都",
+    "country": "中国",
+    "lat": 30.5952,
+    "lng": 104.5515
+  },
+  {
+    "icao": "ZUGY",
+    "iata": "KWE",
+    "name": "贵阳龙洞堡国际机场",
+    "city": "贵州贵阳",
+    "country": "中国",
+    "lat": 26.5403,
+    "lng": 106.8107
+  },
+  {
+    "icao": "ZUGQ",
+    "iata": "ACX",
+    "name": "遵义茅台机场",
+    "city": "贵州遵义",
+    "country": "中国",
+    "lat": 27.7947,
+    "lng": 106.6328
+  },
+  {
+    "icao": "ZPPP",
+    "iata": "KMG",
+    "name": "昆明长水国际机场",
+    "city": "云南昆明",
+    "country": "中国",
+    "lat": 24.9922,
+    "lng": 102.7000
+  },
+  {
+    "icao": "ZULS",
+    "iata": "LXA",
+    "name": "拉萨贡嘎国际机场",
+    "city": "西藏拉萨",
+    "country": "中国",
+    "lat": 29.2556,
+    "lng": 90.9083
+  },
+  {
+    "icao": "ZLXY",
+    "iata": "XIY",
+    "name": "西安咸阳国际机场",
+    "city": "陕西西安",
+    "country": "中国",
+    "lat": 34.4473,
+    "lng": 108.7768
+  },
+  {
+    "icao": "ZLLL",
+    "iata": "LHW",
+    "name": "兰州中川国际机场",
+    "city": "甘肃兰州",
+    "country": "中国",
+    "lat": 40.3783,
+    "lng": 103.8228
+  },
+  {
+    "icao": "ZLXN",
+    "iata": "XNN",
+    "name": "西宁曹家堡国际机场",
+    "city": "青海西宁",
+    "country": "中国",
+    "lat": 36.5147,
+    "lng": 101.7083
+  },
+  {
+    "icao": "ZLIC",
+    "iata": "INC",
+    "name": "银川河东国际机场",
+    "city": "宁夏银川",
+    "country": "中国",
+    "lat": 38.3011,
+    "lng": 106.2433
+  },
+  {
+    "icao": "ZWKL",
+    "iata": "KRL",
+    "name": "库尔勒梨城机场",
+    "city": "新疆库尔勒",
+    "country": "中国",
+    "lat": 41.7133,
+    "lng": 86.1233
+  },
+
+      // 美洲机场
+      {
+        icao: "KLAX",
+        iata: "LAX",
+        name: "洛杉矶国际机场",
+        city: "洛杉矶",
+        country: "美国",
+        lat: 33.9416,
+        lng: -118.4085
+      },
+      {
+        icao: "KJFK",
+        iata: "JFK",
+        name: "约翰·F·肯尼迪国际机场",
+        city: "纽约",
+        country: "美国",
+        lat: 40.6413,
+        lng: -73.7781
+      },
+      {
+        icao: "CYYZ",
+        iata: "YYZ",
+        name: "多伦多皮尔逊国际机场",
+        city: "多伦多",
+        country: "加拿大",
+        lat: 43.6777,
+        lng: -79.6248
+      },
+      {
+        icao: "SBGR",
+        iata: "GRU",
+        name: "圣保罗瓜鲁柳斯国际机场",
+        city: "圣保罗",
+        country: "巴西",
+        lat: -23.4356,
+        lng: -46.4731
+      },
+       {
+    "icao": "KATL",
+    "iata": "ATL",
+    "name": "亚特兰大哈兹菲尔德-杰克逊国际机场",
+    "city": "佐治亚州亚特兰大",
+    "country": "美国",
+    "lat": 33.6407,
+    "lng": -84.4277
+  },
+   {
+    "icao": "KORD",
+    "iata": "ORD",
+    "name": "芝加哥奥黑尔国际机场",
+    "city": "伊利诺伊州芝加哥",
+    "country": "美国",
+    "lat": 41.9742,
+    "lng": -87.9073
+  },
+    {
+    "icao": "CYVR",
+    "iata": "YVR",
+    "name": "温哥华国际机场",
+    "city": "不列颠哥伦比亚省温哥华",
+    "country": "加拿大",
+    "lat": 49.1939,
+    "lng": -123.1839
+  },
+  {
+    "icao": "MMMX",
+    "iata": "MEX",
+    "name": "墨西哥城国际机场",
+    "city": "墨西哥联邦区墨西哥城",
+    "country": "墨西哥",
+    "lat": 19.4363,
+    "lng": -99.0721
+  },
+  {
+    "icao": "MMGL",
+    "iata": "GDL",
+    "name": "瓜达拉哈拉国际机场",
+    "city": "哈利斯科州瓜达拉哈拉",
+    "country": "墨西哥",
+    "lat": 20.5229,
+    "lng": -103.3162
+  },
+   {
+    "icao": "SBGL",
+    "iata": "GIG",
+    "name": "里约热内卢加利昂国际机场",
+    "city": "里约热内卢州里约热内卢",
+    "country": "巴西",
+    "lat": -22.8097,
+    "lng": -43.2505
+  },
+  {
+    "icao": "SABE",
+    "iata": "EZE",
+    "name": "布宜诺斯艾利斯埃塞萨皮斯塔里尼部长国际机场",
+    "city": "布宜诺斯艾利斯省布宜诺斯艾利斯",
+    "country": "阿根廷",
+    "lat": -34.8122,
+    "lng": -58.5398
+  },
+  {
+    "icao": "SCEL",
+    "iata": "SCL",
+    "name": "圣地亚哥阿图罗·梅里诺·贝尼特斯国际机场",
+    "city": "圣地亚哥首都大区圣地亚哥",
+    "country": "智利",
+    "lat": -33.3930,
+    "lng": -70.7858
+  },
+  {
+    "icao": "MUHA",
+    "iata": "HAV",
+    "name": "何塞·马蒂国际机场",
+    "city": "哈瓦那省哈瓦那",
+    "country": "古巴",
+    "lat": 22.9844,
+    "lng": -82.4091
+  },
+  {
+    "icao": "TJSJ",
+    "iata": "SJU",
+    "name": "路易斯·穆尼奥斯·马林国际机场",
+    "city": "圣胡安",
+    "country": "波多黎各（美国）",
+    "lat": 18.4393,
+    "lng": -66.0018
+  },
+
+      // 欧洲机场
+      {
+        icao: "EGLL",
+        iata: "LHR",
+        name: "伦敦希思罗机场",
+        city: "伦敦",
+        country: "英国",
+        lat: 51.4706,
+        lng: -0.4619
+      },
+      {
+        icao: "LFPG",
+        iata: "CDG",
+        name: "巴黎戴高乐机场",
+        city: "巴黎",
+        country: "法国",
+        lat: 49.0097,
+        lng: 2.5479
+      },
+      {
+        icao: "EDDF",
+        iata: "FRA",
+        name: "法兰克福机场",
+        city: "法兰克福",
+        country: "德国",
+        lat: 50.0333,
+        lng: 8.5706
+      },
+      {
+        icao: "LEMD",
+        iata: "MAD",
+        name: "马德里巴拉哈斯机场",
+        city: "马德里",
+        country: "西班牙",
+        lat: 40.4936,
+        lng: -3.5668
+      },
+      {
+        icao: "UUEE",
+        iata: "SVO",
+        name: "莫斯科谢列梅捷沃机场",
+        city: "莫斯科",
+        country: "俄罗斯",
+        lat: 55.9726,
+        lng: 37.4146
+      },
+       {
+    "icao": "EGKK",
+    "iata": "LGW",
+    "name": "伦敦盖特威克机场",
+    "city": "伦敦",
+    "country": "英国",
+    "lat": 50.9939,
+    "lng": -0.3143
+  },
+  {
+    "icao": "EGLW",
+    "iata": "LTN",
+    "name": "伦敦卢顿机场",
+    "city": "伦敦",
+    "country": "英国",
+    "lat": 51.8747,
+    "lng": -0.3690
+  },
+
+  {
+    "icao": "LFPO",
+    "iata": "ORY",
+    "name": "巴黎奥利机场",
+    "city": "巴黎",
+    "country": "法国",
+    "lat": 48.7262,
+    "lng": 2.3696
+  },
+  {
+    "icao": "LFMN",
+    "iata": "MRS",
+    "name": "马赛普罗旺斯机场",
+    "city": "马赛",
+    "country": "法国",
+    "lat": 43.4393,
+    "lng": 5.2214
+  },
+  {
+    "icao": "EDDM",
+    "iata": "MUC",
+    "name": "慕尼黑机场",
+    "city": "慕尼黑",
+    "country": "德国",
+    "lat": 48.3538,
+    "lng": 11.7861
+  },
+  {
+    "icao": "ETNL",
+    "iata": "TXL",
+    "name": "柏林泰格尔机场",
+    "city": "柏林",
+    "country": "德国",
+    "lat": 52.5597,
+    "lng": 13.2877
+  },
+  {
+    "icao": "LEBL",
+    "iata": "BCN",
+    "name": "巴塞罗那埃尔普拉特机场",
+    "city": "巴塞罗那",
+    "country": "西班牙",
+    "lat": 41.2975,
+    "lng": 2.0833
+  },
+  {
+    "icao": "LEPA",
+    "iata": "AGP",
+    "name": "马拉加机场",
+    "city": "马拉加",
+    "country": "西班牙",
+    "lat": 36.6749,
+    "lng": -4.4991
+  },
+  {
+    "icao": "LIRF",
+    "iata": "FCO",
+    "name": "罗马菲乌米奇诺机场",
+    "city": "罗马",
+    "country": "意大利",
+    "lat": 41.8045,
+    "lng": 12.2508
+  },
+  {
+    "icao": "LIMC",
+    "iata": "MXP",
+    "name": "米兰利纳特机场",
+    "city": "米兰",
+    "country": "意大利",
+    "lat": 45.6306,
+    "lng": 8.7281
+  },
+  {
+    "icao": "LIAA",
+    "iata": "VCE",
+    "name": "威尼斯马可波罗机场",
+    "city": "威尼斯",
+    "country": "意大利",
+    "lat": 45.5053,
+    "lng": 12.3519
+  },
+  {
+    "icao": "ESSA",
+    "iata": "ARN",
+    "name": "斯德哥尔摩阿兰达机场",
+    "city": "斯德哥尔摩",
+    "country": "瑞典",
+    "lat": 59.6519,
+    "lng": 17.9186
+  },
+  {
+    "icao": "ESGG",
+    "iata": "GOT",
+    "name": "哥德堡兰德维特机场",
+    "city": "哥德堡",
+    "country": "瑞典",
+    "lat": 57.6618,
+    "lng": 12.2798
+  },
+  {
+    "icao": "ENGM",
+    "iata": "OSL",
+    "name": "奥斯陆加勒穆恩机场",
+    "city": "奥斯陆",
+    "country": "挪威",
+    "lat": 60.2028,
+    "lng": 11.0839
+  },
+  {
+    "icao": "ENEV",
+    "iata": "BGO",
+    "name": "卑尔根弗莱斯兰机场",
+    "city": "卑尔根",
+    "country": "挪威",
+    "lat": 60.2928,
+    "lng": 5.2122
+  },
+  {
+    "icao": "UUEE",
+    "iata": "VKO",
+    "name": "莫斯科多莫杰多沃国际机场",
+    "city": "莫斯科",
+    "country": "俄罗斯",
+    "lat": 55.4088,
+    "lng": 37.9063
+  },
+  {
+    "icao": "UUDD",
+    "iata": "DME",
+    "name": "莫斯科伏努科沃国际机场",
+    "city": "莫斯科",
+    "country": "俄罗斯",
+    "lat": 55.4067,
+    "lng": 37.9063
+  },
+  {
+    "icao": "EPWA",
+    "iata": "WAW",
+    "name": "华沙肖邦机场",
+    "city": "华沙",
+    "country": "波兰",
+    "lat": 52.1656,
+    "lng": 20.9671
+  },
+  {
+    "icao": "EPKK",
+    "iata": "KRK",
+    "name": "克拉科夫若望保禄二世机场",
+    "city": "克拉科夫",
+    "country": "波兰",
+    "lat": 50.0777,
+    "lng": 19.7849
+  },
+  {
+    "icao": "LKPR",
+    "iata": "PRG",
+    "name": "布拉格瓦茨拉夫·哈维尔机场",
+    "city": "布拉格",
+    "country": "捷克",
+    "lat": 50.1008,
+    "lng": 14.2625
+  },
+  {
+    "icao": "LHBP",
+    "iata": "BUD",
+    "name": "布达佩斯李斯特·费伦茨国际机场",
+    "city": "布达佩斯",
+    "country": "匈牙利",
+    "lat": 47.4299,
+    "lng": 19.2526
+  },
+  {
+    "icao": "LPPT",
+    "iata": "LIS",
+    "name": "里斯本机场",
+    "city": "里斯本",
+    "country": "葡萄牙",
+    "lat": 38.7756,
+    "lng": -9.1354
+  },
+  {
+    "icao": "LGAV",
+    "iata": "ATH",
+    "name": "雅典埃莱夫塞里奥斯·韦尼泽洛斯国际机场",
+    "city": "雅典",
+    "country": "希腊",
+    "lat": 37.9364,
+    "lng": 23.9473
+  },
+  {
+    "icao": "EBBR",
+    "iata": "BRU",
+    "name": "布鲁塞尔扎芬特姆机场",
+    "city": "布鲁塞尔",
+    "country": "比利时",
+    "lat": 50.9014,
+    "lng": 4.4845
+  },
+  {
+    "icao": "EKCH",
+    "iata": "CPH",
+    "name": "哥本哈根凯斯楚普机场",
+    "city": "哥本哈根",
+    "country": "丹麦",
+    "lat": 55.6180,
+    "lng": 12.6561
+  },
+
+      // 大洋洲机场
+      {
+        icao: "YSSY",
+        iata: "SYD",
+        name: "悉尼金斯福德·史密斯机场",
+        city: "悉尼",
+        country: "澳大利亚",
+        lat: -33.9399,
+        lng: 151.1753
+      },
+       {
+    "icao": "YMML",
+    "iata": "MEL",
+    "name": "墨尔本图拉马林国际机场",
+    "city": "维多利亚州墨尔本",
+    "country": "澳大利亚",
+    "lat": -37.6733,
+    "lng": 144.8433
+  },
+  {
+    "icao": "YBBN",
+    "iata": "BNE",
+    "name": "布里斯班机场",
+    "city": "昆士兰州布里斯班",
+    "country": "澳大利亚",
+    "lat": -27.3927,
+    "lng": 153.1211
+  },
+  {
+    "icao": "YPAD",
+    "iata": "ADL",
+    "name": "阿德莱德机场",
+    "city": "南澳大利亚州阿德莱德",
+    "country": "澳大利亚",
+    "lat": -34.9393,
+    "lng": 138.5367
+  },
+  {
+    "icao": "YPPH",
+    "iata": "PER",
+    "name": "珀斯机场",
+    "city": "西澳大利亚州珀斯",
+    "country": "澳大利亚",
+    "lat": -31.9385,
+    "lng": 115.9672
+  },
+  {
+    "icao": "YSCB",
+    "iata": "CBR",
+    "name": "堪培拉机场",
+    "city": "首都领地堪培拉",
+    "country": "澳大利亚",
+    "lat": -35.3075,
+    "lng": 149.1944
+  },
+  {
+    "icao": "NZAA",
+    "iata": "AKL",
+    "name": "奥克兰国际机场",
+    "city": "奥克兰",
+    "country": "新西兰",
+    "lat": -37.0081,
+    "lng": 174.7865
+  },
+  {
+    "icao": "NZCH",
+    "iata": "CHC",
+    "name": "基督城国际机场",
+    "city": "坎特伯雷区基督城",
+    "country": "新西兰",
+    "lat": -43.4894,
+    "lng": 172.5322
+  },
+  {
+    "icao": "NZWN",
+    "iata": "WLG",
+    "name": "惠灵顿机场",
+    "city": "惠灵顿",
+    "country": "新西兰",
+    "lat": -41.3272,
+    "lng": 174.8044
+  },
+  {
+    "icao": "NZMS",
+    "iata": "MSE",
+    "name": "皇后镇机场",
+    "city": "南岛皇后镇",
+    "country": "新西兰",
+    "lat": -45.0256,
+    "lng": 168.7392
+  },
+  {
+    "icao": "AYPY",
+    "iata": "POM",
+    "name": "杰克逊国际机场",
+    "city": "首都地区莫尔兹比港",
+    "country": "巴布亚新几内亚",
+    "lat": -9.4431,
+    "lng": 147.1797
+  },
+  {
+    "icao": "AYMH",
+    "iata": "HGU",
+    "name": "芒特哈根机场",
+    "city": "西部省芒特哈根",
+    "country": "巴布亚新几内亚",
+    "lat": -5.8597,
+    "lng": 144.2039
+  },
+  {
+    "icao": "NFFN",
+    "iata": "NAN",
+    "name": "楠迪国际机场",
+    "city": "西安区楠迪",
+    "country": "斐济",
+    "lat": -17.7577,
+    "lng": 178.4375
+  },
+  {
+    "icao": "NFNA",
+    "iata": "SUV",
+    "name": "苏瓦国际机场",
+    "city": "中央大区苏瓦",
+    "country": "斐济",
+    "lat": -18.1416,
+    "lng": 178.4419
+  },
+  {
+    "icao": "AGGA",
+    "iata": "GZO",
+    "name": "霍尼亚拉国际机场",
+    "city": "瓜达尔卡纳尔岛霍尼亚拉",
+    "country": "所罗门群岛",
+    "lat": -9.4333,
+    "lng": 159.9500
+  },
+  {
+    "icao": "NSFA",
+    "iata": "APW",
+    "name": "法莱奥洛国际机场",
+    "city": "乌波卢岛阿皮亚",
+    "country": "萨摩亚",
+    "lat": -13.8333,
+    "lng": -171.7667
+  },
+  {
+    "icao": "NFTF",
+    "iata": "TBU",
+    "name": "努库阿洛法国际机场",
+    "city": "汤加塔布岛努库阿洛法",
+    "country": "汤加",
+    "lat": -21.1333,
+    "lng": -175.2000
+  },
+  {
+    "icao": "NTAA",
+    "iata": "PPT",
+    "name": "帕皮提法阿国际机场",
+    "city": "塔希提岛帕皮提",
+    "country": "法属波利尼西亚（法国）",
+    "lat": -17.5322,
+    "lng": -149.5686
+  },
+  {
+    "icao": "NVVV",
+    "iata": "VLI",
+    "name": "维拉港国际机场",
+    "city": "埃斯皮里图桑托岛维拉港",
+    "country": "瓦努阿图",
+    "lat": -17.7333,
+    "lng": 168.3167
+  },
+  {
+    "icao": "NWWW",
+    "iata": "NOU",
+    "name": "努美阿拉通图阿国际机场",
+    "city": "新喀里多尼亚岛努美阿",
+    "country": "新喀里多尼亚（法国）",
+    "lat": -22.0167,
+    "lng": 166.2167
+  },
+      // 非洲机场
+      {
+        icao: "FAOR",
+        iata: "JNB",
+        name: "奥利弗·坦博国际机场",
+        city: "约翰内斯堡",
+        country: "南非",
+        lat: -26.1333,
+        lng: 28.2333
+      },
+      {
+        icao: "HECA",
+        iata: "CAI",
+        name: "开罗国际机场",
+        city: "开罗",
+        country: "埃及",
+        lat: 30.1219,
+        lng: 31.4056
+      },
+      {
+    "icao": "HEGN",
+    "iata": "HRG",
+    "name": "赫尔格达国际机场",
+    "city": "赫尔格达",
+    "country": "埃及",
+    "lat": 27.1767,
+    "lng": 33.7989
+  },
+  {
+    "icao": "GMMN",
+    "iata": "CMN",
+    "name": "卡萨布兰卡穆罕默德五世国际机场",
+    "city": "卡萨布兰卡",
+    "country": "摩洛哥",
+    "lat": 33.3675,
+    "lng": -7.5899
+  },
+  {
+    "icao": "GMMX",
+    "iata": "CMN",
+    "name": "马拉喀什迈纳拉国际机场",
+    "city": "马拉喀什",
+    "country": "摩洛哥",
+    "lat": 31.6100,
+    "lng": -7.9943
+  },
+  {
+    "icao": "DSS",
+    "iata": "DSS",
+    "name": "达喀尔列奥波尔德·塞达·桑戈尔国际机场",
+    "city": "达喀尔",
+    "country": "塞内加尔",
+    "lat": 14.7153,
+    "lng": -17.4890
+  },
+  {
+    "icao": "FIAP",
+    "iata": "ABJ",
+    "name": "阿比让费利克斯·乌弗埃-博瓦尼国际机场",
+    "city": "阿比让",
+    "country": "科特迪瓦",
+    "lat": 5.2578,
+    "lng": -4.0041
+  },
+  {
+    "icao": "DNAA",
+    "iata": "ACC",
+    "name": "阿克拉科托卡国际机场",
+    "city": "阿克拉",
+    "country": "加纳",
+    "lat": 5.6097,
+    "lng": -0.1572
+  },
+  {
+    "icao": "FUAA",
+    "iata": "LOS",
+    "name": "拉各斯穆尔塔拉·穆罕默德国际机场",
+    "city": "拉各斯",
+    "country": "尼日利亚",
+    "lat": 6.5772,
+    "lng": 3.3210
+  },
+  {
+    "icao": "DNIM",
+    "iata": "BKO",
+    "name": "巴马科塞努国际机场",
+    "city": "巴马科",
+    "country": "马里",
+    "lat": 12.5358,
+    "lng": -7.9509
+  },
+  {
+    "icao": "GABS",
+    "iata": "OUA",
+    "name": "瓦加杜古约瑟夫·基-泽博国际机场",
+    "city": "瓦加杜古",
+    "country": "布基纳法索",
+    "lat": 12.3577,
+    "lng": -1.5333
+  },
+  {
+    "icao": "HCAA",
+    "iata": "ALG",
+    "name": "阿尔及尔胡阿里·布迈丁国际机场",
+    "city": "阿尔及尔",
+    "country": "阿尔及利亚",
+    "lat": 36.7756,
+    "lng": 3.0587
+  },
+  {
+    "icao": "DAUG",
+    "iata": "BJL",
+    "name": "班珠尔国际机场",
+    "city": "班珠尔",
+    "country": "冈比亚",
+    "lat": 13.3603,
+    "lng": -16.6775
+  },
+  {
+    "icao": "GAGO",
+    "iata": "GQO",
+    "name": "马拉博国际机场",
+    "city": "马拉博",
+    "country": "赤道几内亚",
+    "lat": 3.7589,
+    "lng": 8.7860
+  },
+  {
+    "icao": "FGSL",
+    "iata": "CKY",
+    "name": "科纳克里国际机场",
+    "city": "科纳克里",
+    "country": "几内亚",
+    "lat": 9.5658,
+    "lng": -13.6156
+  },
+  {
+    "icao": "HCMO",
+    "iata": "NKC",
+    "name": "卡萨布兰卡穆罕默德五世国际机场",
+    "city": "卡萨布兰卡",
+    "country": "摩洛哥",
+    "lat": 33.3675,
+    "lng": -7.5899
+  },
+  {
+    "icao": "KGLA",
+    "iata": "JIB",
+    "name": "吉布提国际机场",
+    "city": "吉布提市",
+    "country": "吉布提",
+    "lat": 11.5433,
+    "lng": 43.0194
+  },
+  {
+    "icao": "HRTL",
+    "iata": "TUN",
+    "name": "突尼斯-迦太基国际机场",
+    "city": "突尼斯市",
+    "country": "突尼斯",
+    "lat": 36.8521,
+    "lng": 10.2292
+  },
+  {
+    "icao": "LRBM",
+    "iata": "BZV",
+    "name": "布拉柴维尔玛雅-玛雅国际机场",
+    "city": "布拉柴维尔",
+    "country": "刚果（布）",
+    "lat": -4.2517,
+    "lng": 11.8872
+  },
+  {
+    "icao": "FZAA",
+    "iata": "FIH",
+    "name": "金沙萨恩吉利国际机场",
+    "city": "金沙萨",
+    "country": "刚果（金）",
+    "lat": -4.4419,
+    "lng": 15.2662
+  },
+  {
+    "icao": "HTDA",
+    "iata": "KGL",
+    "name": "坎帕拉恩德培国际机场",
+    "city": "坎帕拉",
+    "country": "乌干达",
+    "lat": 0.3456,
+    "lng": 32.5753
+  },
+  {
+    "icao": "HBBA",
+    "iata": "JUB",
+    "name": "朱巴国际机场",
+    "city": "朱巴",
+    "country": "南苏丹",
+    "lat": 4.8508,
+    "lng": 31.5800
+  },
+  {
+    "icao": "HAAB",
+    "iata": "ADD",
+    "name": "亚的斯亚贝巴博莱国际机场",
+    "city": "亚的斯亚贝巴",
+    "country": "埃塞俄比亚",
+    "lat": 8.9775,
+    "lng": 38.7909
+  },
+  {
+    "icao": "HKJK",
+    "iata": "JRO",
+    "name": "乞力马扎罗国际机场",
+    "city": "阿鲁沙",
+    "country": "坦桑尼亚",
+    "lat": -3.0686,
+    "lng": 37.3303
+  },
+  {
+    "icao": "HTMJ",
+    "iata": "DAR",
+    "name": "达累斯萨拉姆朱利叶斯·尼雷尔国际机场",
+    "city": "达累斯萨拉姆",
+    "country": "坦桑尼亚",
+    "lat": -6.8782,
+    "lng": 39.2026
+  },
+  {
+    "icao": "KQIA",
+    "iata": "NBO",
+    "name": "内罗毕乔莫·肯雅塔国际机场",
+    "city": "内罗毕",
+    "country": "肯尼亚",
+    "lat": -1.3192,
+    "lng": 36.9278
+  },
+  {
+    "icao": "CPT",
+    "iata": "CPT",
+    "name": "开普敦国际机场",
+    "city": "开普敦",
+    "country": "南非",
+    "lat": -33.9627,
+    "lng": 18.6017
+  },
+  {
+    "icao": "FALE",
+    "iata": "PLZ",
+    "name": "德班沙卡国王国际机场",
+    "city": "德班",
+    "country": "南非",
+    "lat": -29.9625,
+    "lng": 30.9473
+  },
+  {
+    "icao": "FAPH",
+    "iata": "PHW",
+    "name": "帕拉博鲁瓦机场",
+    "city": "帕拉博鲁瓦",
+    "country": "南非",
+    "lat": -25.5167,
+    "lng": 28.8000
+  },
+  {
+    "icao": "GCTS",
+    "iata": "TNR",
+    "name": "塔那那利佛伊瓦图国际机场",
+    "city": "塔那那利佛",
+    "country": "马达加斯加",
+    "lat": -18.9333,
+    "lng": 47.5167
+  },
+  {
+    "icao": "FMCH",
+    "iata": "SEZ",
+    "name": "塞舌尔国际机场",
+    "city": "马埃岛维多利亚",
+    "country": "塞舌尔",
+    "lat": -4.6182,
+    "lng": 55.6741
+  },
+  {
+    "icao": "FMMM",
+    "iata": "HAH",
+    "name": "毛里求斯西沃萨古尔·拉姆古兰爵士国际机场",
+    "city": "路易港",
+    "country": "毛里求斯",
+    "lat": -20.4356,
+    "lng": 57.6875
+  },
+  {
+    "icao": "GVAC",
+    "iata": "LFW",
+    "name": "洛美纳辛贝·埃亚德马国际机场",
+    "city": "洛美",
+    "country": "多哥",
+    "lat": 6.1672,
+    "lng": 1.2500
+  },
+      // 中东机场
+      {
+        icao: "OMDB",
+        iata: "DXB",
+        name: "迪拜国际机场",
+        city: "迪拜",
+        country: "阿联酋",
+        lat: 25.2532,
+        lng: 55.3657
+      },
+      {
+    "icao": "OMAA",
+    "iata": "AUH",
+    "name": "阿布扎比国际机场",
+    "city": "阿布扎比",
+    "country": "阿拉伯联合酋长国",
+    "lat": 24.4333,
+    "lng": 54.6511
+  },
+  {
+    "icao": "OMRK",
+    "iata": "RKT",
+    "name": "拉斯海玛国际机场",
+    "city": "拉斯海玛",
+    "country": "阿拉伯联合酋长国",
+    "lat": 25.6167,
+    "lng": 55.9167
+  },
+  {
+    "icao": "OEKK",
+    "iata": "RUH",
+    "name": "利雅得哈立德国王国际机场",
+    "city": "利雅得",
+    "country": "沙特阿拉伯",
+    "lat": 24.9586,
+    "lng": 46.7727
+  },
+  {
+    "icao": "OEJN",
+    "iata": "JED",
+    "name": "吉达阿卜杜勒-阿齐兹国王国际机场",
+    "city": "吉达",
+    "country": "沙特阿拉伯",
+    "lat": 21.6797,
+    "lng": 39.1567
+  },
+  {
+    "icao": "OEMA",
+    "iata": "MED",
+    "name": "麦地那穆罕默德·本·阿卜杜勒-阿齐兹亲王国际机场",
+    "city": "麦地那",
+    "country": "沙特阿拉伯",
+    "lat": 24.4722,
+    "lng": 39.7928
+  },
+  {
+    "icao": "LLBG",
+    "iata": "TLV",
+    "name": "本-古里安国际机场",
+    "city": "特拉维夫-雅法",
+    "country": "以色列",
+    "lat": 32.0114,
+    "lng": 34.8867
+  },
+  {
+    "icao": "LLOV",
+    "iata": "VDA",
+    "name": "埃拉特拉蒙国际机场",
+    "city": "埃拉特",
+    "country": "以色列",
+    "lat": 29.5528,
+    "lng": 34.9472
+  },
+  {
+    "icao": "LTBA",
+    "iata": "IST",
+    "name": "伊斯坦布尔阿塔图尔克国际机场",
+    "city": "伊斯坦布尔",
+    "country": "土耳其",
+    "lat": 40.9769,
+    "lng": 28.8146
+  },
+  {
+    "icao": "LTFM",
+    "iata": "IST",
+    "name": "伊斯坦布尔机场（新）",
+    "city": "伊斯坦布尔",
+    "country": "土耳其",
+    "lat": 41.2753,
+    "lng": 28.7519
+  },
+  {
+    "icao": "LTAC",
+    "iata": "ADA",
+    "name": "阿达纳机场",
+    "city": "阿达纳",
+    "country": "土耳其",
+    "lat": 36.9817,
+    "lng": 35.2833
+  },
+  {
+    "icao": "OIII",
+    "iata": "THR",
+    "name": "德黑兰伊玛目·霍梅尼国际机场",
+    "city": "德黑兰",
+    "country": "伊朗",
+    "lat": 35.4167,
+    "lng": 51.1500
+  },
+  {
+    "icao": "OISF",
+    "iata": "IFN",
+    "name": "伊斯法罕国际机场",
+    "city": "伊斯法罕",
+    "country": "伊朗",
+    "lat": 32.5581,
+    "lng": 51.7028
+  },
+  {
+    "icao": "ORBI",
+    "iata": "BGW",
+    "name": "巴格达国际机场",
+    "city": "巴格达",
+    "country": "伊拉克",
+    "lat": 33.2553,
+    "lng": 44.2103
+  },
+  {
+    "icao": "ORMM",
+    "iata": "EMS",
+    "name": "埃尔比勒国际机场",
+    "city": "埃尔比勒",
+    "country": "伊拉克",
+    "lat": 36.2078,
+    "lng": 43.9681
+  },
+  {
+    "icao": "OTHH",
+    "iata": "DOH",
+    "name": "多哈哈马德国际机场",
+    "city": "多哈",
+    "country": "卡塔尔",
+    "lat": 25.2575,
+    "lng": 51.5744
+  },
+  {
+    "icao": "OKBK",
+    "iata": "KWI",
+    "name": "科威特国际机场",
+    "city": "科威特城",
+    "country": "科威特",
+    "lat": 29.2267,
+    "lng": 47.9692
+  },
+  {
+    "icao": "OOMS",
+    "iata": "MCT",
+    "name": "马斯喀特国际机场",
+    "city": "马斯喀特",
+    "country": "阿曼",
+    "lat": 23.5925,
+    "lng": 58.2917
+  },
+  {
+    "icao": "OBBI",
+    "iata": "BAH",
+    "name": "巴林国际机场",
+    "city": "穆哈拉格岛",
+    "country": "巴林",
+    "lat": 26.2553,
+    "lng": 50.6269
+  },
+  {
+    "icao": "OLBA",
+    "iata": "BEY",
+    "name": "贝鲁特拉菲克·哈里里国际机场",
+    "city": "贝鲁特",
+    "country": "黎巴嫩",
+    "lat": 33.8203,
+    "lng": 35.4883
+  },
+  {
+    "icao": "OJAI",
+    "iata": "AMM",
+    "name": "安曼阿勒娅王后国际机场",
+    "city": "安曼",
+    "country": "约旦",
+    "lat": 31.7233,
+    "lng": 35.9922
+  },
+  {
+    "icao": "OSDI",
+    "iata": "DAM",
+    "name": "大马士革国际机场",
+    "city": "大马士革",
+    "country": "叙利亚",
+    "lat": 33.4106,
+    "lng": 36.5147
+  },
+  {
+    "icao": "OYSN",
+    "iata": "SAH",
+    "name": "萨那国际机场",
+    "city": "萨那",
+    "country": "也门",
+    "lat": 15.4728,
+    "lng": 44.2192
+  },
+  //中亚
+  // 哈萨克斯坦
+  {
+    "icao": "UAAA",
+    "iata": "ALA",
+    "name": "阿拉木图国际机场",
+    "city": "阿拉木图",
+    "country": "哈萨克斯坦",
+    "lat": 43.2567,
+    "lng": 76.9286
+  },
+  {
+    "icao": "UAKD",
+    "iata": "NQZ",
+    "name": "努尔苏丹国际机场",
+    "city": "努尔苏丹",
+    "country": "哈萨克斯坦",
+    "lat": 51.0211,
+    "lng": 71.4697
+  },
+  {
+    "icao": "UAKK",
+    "iata": "KGF",
+    "name": "卡拉干达国际机场",
+    "city": "卡拉干达",
+    "country": "哈萨克斯坦",
+    "lat": 49.8089,
+    "lng": 73.1114
+  },
+  {
+    "icao": "UAII",
+    "iata": "CIT",
+    "name": "奇姆肯特国际机场",
+    "city": "奇姆肯特",
+    "country": "哈萨克斯坦",
+    "lat": 42.3489,
+    "lng": 69.5967
+  },
+  {
+    "icao": "UATE",
+    "iata": "SCO",
+    "name": "阿克套国际机场",
+    "city": "阿克套",
+    "country": "哈萨克斯坦",
+    "lat": 43.8489,
+    "lng": 51.0886
+  },
+
+  // 吉尔吉斯斯坦
+  {
+    "icao": "UCFM",
+    "iata": "FRU",
+    "name": "玛纳斯国际机场",
+    "city": "比什凯克",
+    "country": "吉尔吉斯斯坦",
+    "lat": 43.0647,
+    "lng": 74.4775
+  },
+  {
+    "icao": "UASK",
+    "iata": "OSS",
+    "name": "奥什国际机场",
+    "city": "奥什",
+    "country": "吉尔吉斯斯坦",
+    "lat": 39.5147,
+    "lng": 72.8083
+  },
+
+  // 塔吉克斯坦
+  {
+    "icao": "UTDD",
+    "iata": "DYU",
+    "name": "杜尚别国际机场",
+    "city": "杜尚别",
+    "country": "塔吉克斯坦",
+    "lat": 38.5578,
+    "lng": 68.7794
+  },
+  {
+    "icao": "UTDL",
+    "iata": "LBD",
+    "name": "苦盏国际机场",
+    "city": "苦盏",
+    "country": "塔吉克斯坦",
+    "lat": 40.2153,
+    "lng": 70.4356
+  },
+  {
+    "icao": "UTJO",
+    "iata": "OGZ",
+    "name": "霍罗格国际机场",
+    "city": "霍罗格",
+    "country": "塔吉克斯坦",
+    "lat": 37.4861,
+    "lng": 71.5814
+  },
+
+  // 乌兹别克斯坦
+  {
+    "icao": "UTTT",
+    "iata": "TAS",
+    "name": "塔什干国际机场",
+    "city": "塔什干",
+    "country": "乌兹别克斯坦",
+    "lat": 41.2647,
+    "lng": 69.2872
+  },
+  {
+    "icao": "UTSN",
+    "iata": "SKD",
+    "name": "撒马尔罕国际机场",
+    "city": "撒马尔罕",
+    "country": "乌兹别克斯坦",
+    "lat": 39.7439,
+    "lng": 66.9750
+  },
+  {
+    "icao": "UTSB",
+    "iata": "BHK",
+    "name": "布哈拉国际机场",
+    "city": "布哈拉",
+    "country": "乌兹别克斯坦",
+    "lat": 39.7747,
+    "lng": 64.5083
+  },
+  {
+    "icao": "UTKN",
+    "iata": "NMA",
+    "name": "纳曼干国际机场",
+    "city": "纳曼干",
+    "country": "乌兹别克斯坦",
+    "lat": 40.9583,
+    "lng": 71.5083
+  },
+  {
+    "icao": "UTKH",
+    "iata": "NHJ",
+    "name": "浩罕国际机场",
+    "city": "浩罕",
+    "country": "乌兹别克斯坦",
+    "lat": 39.4147,
+    "lng": 66.0083
+  },
+
+  // 土库曼斯坦
+  {
+    "icao": "UTAA",
+    "iata": "ASB",
+    "name": "阿什哈巴德国际机场",
+    "city": "阿什哈巴德",
+    "country": "土库曼斯坦",
+    "lat": 37.9561,
+    "lng": 58.3778
+  },
+  {
+    "icao": "UTAT",
+    "iata": "CRZ",
+    "name": "达绍古兹国际机场",
+    "city": "达绍古兹",
+    "country": "土库曼斯坦",
+    "lat": 41.0861,
+    "lng": 59.6147
+  },
+  {
+    "icao": "UTAM",
+    "iata": "MYP",
+    "name": "马雷国际机场",
+    "city": "马雷",
+    "country": "土库曼斯坦",
+    "lat": 37.6083,
+    "lng": 62.0083
+  },
+    ];
+
+    // 初始化地图 - 禁用attribution控制
+    const map = L.map('map', { attributionControl: false }).setView([30, 0], 2);
+    // 使用高德卫星地图 - 移除attribution
+    L.tileLayer('https://webst04.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}', {
+      attribution: '',
+      opacity: 1.0
+    }).addTo(map);
+    
+    // 添加高德中文路网和地名标签图层（放在卫星地图之上） - 移除attribution
+    L.tileLayer('https://webst04.is.autonavi.com/appmaptile?x={x}&y={y}&z={z}&lang=zh_cn&size=1&scale=1&style=8', {
+      attribution: '',
+      opacity: 1.0
+    }).addTo(map);
+
+    // 航线变量
+    let currentRoute = null;
+    let fromMarker = null;
+    let toMarker = null;
+    let routeLine = null;
+    let selectedCountries = [];
+
+    // 获取所有国家的列表
+    function getAllCountries() {
+      const countries = new Set();
+      airports.forEach(airport => countries.add(airport.country));
+      return Array.from(countries).sort();
+    }
+
+    // 渲染国家复选框
+    function renderCountryCheckboxes() {
+      const countryCheckboxesEl = document.getElementById('countryCheckboxes');
+      countryCheckboxesEl.innerHTML = '';
+      
+      const countries = getAllCountries();
+      countries.forEach(country => {
+        const checkboxId = `country-${country.replace(/\s+/g, '-')}`;
+        
+        const container = document.createElement('div');
+        container.style.display = 'inline-block';
+        container.style.marginRight = '10px';
+        container.style.marginBottom = '10px';
+        
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.id = checkboxId;
+        checkbox.className = 'country-checkbox';
+        checkbox.value = country;
+        checkbox.checked = selectedCountries.includes(country);
+        checkbox.addEventListener('change', updateSelectedCountries);
+        
+        const label = document.createElement('label');
+        label.htmlFor = checkboxId;
+        label.className = 'country-label';
+        label.textContent = country;
+        
+        container.appendChild(checkbox);
+        container.appendChild(label);
+        countryCheckboxesEl.appendChild(container);
+      });
+    }
+
+    // 更新选中国家
+    function updateSelectedCountries(e) {
+      const country = e.target.value;
+      if (e.target.checked) {
+        // 检查是否已经选择了两个国家，如果是则阻止选择第三个
+        if (selectedCountries.length >= 2 && !selectedCountries.includes(country)) {
+          e.target.checked = false;
+          alert('最多只能选择两个国家！');
+          return;
+        }
+        if (!selectedCountries.includes(country)) {
+          selectedCountries.push(country);
+        }
+      } else {
+        selectedCountries = selectedCountries.filter(c => c !== country);
+      }
+    }
+
+    // 根据选中国家过滤机场
+    function getFilteredAirports() {
+      if (selectedCountries.length === 0) {
+        return airports;
+      }
+      return airports.filter(airport => selectedCountries.includes(airport.country));     
+    }
+
+    // 渲染机场列表
+    function renderAirportList(filter = '') {
+      const airportListEl = document.getElementById('airportList');
+      airportListEl.innerHTML = '';
+      
+      const filteredAirports = airports.filter(airport => 
+        airport.name.toLowerCase().includes(filter.toLowerCase()) || 
+        airport.icao.toLowerCase().includes(filter.toLowerCase()) ||
+        airport.iata.toLowerCase().includes(filter.toLowerCase()) ||
+        airport.city.toLowerCase().includes(filter.toLowerCase()) ||
+        airport.country.toLowerCase().includes(filter.toLowerCase())
+      );
+      
+      filteredAirports.forEach(airport => {
+        const airportEl = document.createElement('div');
+        airportEl.className = 'airport-item';
+        airportEl.innerHTML = `
+          <div class="airport-title">${airport.name}</div>
+          <div class="airport-code">ICAO: ${airport.icao} | IATA: ${airport.iata}</div>
+          <div class="airport-location">${airport.city}, ${airport.country}</div>
+        `;
+        
+        // 添加地图点击事件
+        airportEl.addEventListener('click', () => {
+          map.setView([airport.lat, airport.lng], 10);
+        });
+        
+        airportListEl.appendChild(airportEl);
+      });
+    }
+
+    // 渲染机场下拉选择框
+    function renderAirportSelects() {
+      const fromSelect = document.getElementById('fromAirport');
+      const toSelect = document.getElementById('toAirport');
+      
+      fromSelect.innerHTML = '';
+      toSelect.innerHTML = '';
+      
+      airports.forEach(airport => {
+        const option = document.createElement('option');
+        option.value = airport.icao;
+        option.textContent = `${airport.name} (${airport.icao}) - ${airport.city}, ${airport.country}`;
+        
+        fromSelect.appendChild(option.cloneNode(true));
+        toSelect.appendChild(option);
+      });
+      
+      // 设置出发机场默认值为ZBAA（北京首都国际机场）
+      fromSelect.value = 'ZBAA';
+    }
+
+    // 计算两点间距离（大圆距离，单位：公里）
+    function calculateDistance(lat1, lon1, lat2, lon2) {
+      const R = 6371; // 地球半径，单位公里
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = 
+        Math.sin(dLat/2) * Math.sin(dLat/2) +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * 
+        Math.sin(dLon/2) * Math.sin(dLon/2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+      return Math.round(R * c);
+    }
+
+    // 绘制航线
+    function drawRouteOnMap(from, to) {
+      // 清除之前的标记和航线
+      if (fromMarker) map.removeLayer(fromMarker);
+      if (toMarker) map.removeLayer(toMarker);
+      if (routeLine) map.removeLayer(routeLine);
+      if (currentRoute) map.removeLayer(currentRoute);
+      
+      // 添加起点和终点标记
+      fromMarker = L.marker([from.lat, from.lng], {
+        icon: L.divIcon({
+          className: 'airport-marker',
+          html: '🛫',
+          iconSize: [30, 30]
+        })
+      }).addTo(map)
+        .bindPopup(`<b>出发机场</b><br>${from.name} (${from.icao})<br>${from.city}, ${from.country}`);
+      
+      toMarker = L.marker([to.lat, to.lng], {
+        icon: L.divIcon({
+          className: 'airport-marker',
+          html: '🛬',
+          iconSize: [30, 30]
+        })
+      }).addTo(map)
+        .bindPopup(`<b>到达机场</b><br>${to.name} (${to.icao})<br>${to.city}, ${to.country}`);
+      
+      // 添加标准的直线航线
+      currentRoute = L.polyline([
+        [from.lat, from.lng], 
+        [to.lat, to.lng]
+      ], {
+        color: '#1a73e8',
+        weight: 3,
+        opacity: 0.8
+      }).addTo(map);
+      
+      // 尝试绘制曲线航线（大圆航线）作为额外显示
+      try {
+        routeLine = L.curve(
+          [
+            'M', [from.lat, from.lng],
+            'C', [from.lat + (to.lat - from.lat) * 0.5, from.lng + (to.lng - from.lng) * 0.5],
+            [from.lat + (to.lat - from.lat) * 0.5, from.lng + (to.lng - from.lng) * 0.5],
+            [to.lat, to.lng]
+          ],
+          {
+            color: '#34a853',
+            weight: 2,
+            dashArray: '5, 5',
+            opacity: 0.5
+          }
+        ).addTo(map);
+      } catch (e) {
+        // 如果曲线航线绘制失败，则只使用直线航线
+        console.log('曲线航线绘制失败，使用直线航线');
+      }
+      
+      // 调整地图视图以显示整个航线
+      map.fitBounds([
+        [from.lat, from.lng],
+        [to.lat, to.lng]
+      ], {padding: [50, 50]});
+      
+      // 计算并显示距离
+      const distance = calculateDistance(from.lat, from.lng, to.lat, to.lng);
+      document.getElementById('distanceInfo').textContent = `航线距离: ${distance} 公里`;
+    }
+
+    // 随机抽取航线
+    function drawRandomRoute() {
+  const filteredAirports = getFilteredAirports(); 
+  const countries = [...new Set(filteredAirports.map(airport => airport.country))];
+  const countryCount = countries.length;
+  if (countryCount < 1) {
+    alert('没有符合条件的国家，请检查筛选条件！');
+    return;
+  }
+
+  let from, to;
+
+  if (countryCount === 1) {
+    const airportsInCountry = filteredAirports.filter(a => a.country === countries[0]);
+    if (airportsInCountry.length < 2) {
+      alert('该国家内机场数量不足2个，无法生成航线！');
+      return;
+    }
+    from = airportsInCountry[Math.floor(Math.random() * airportsInCountry.length)];
+    do {
+      to = airportsInCountry[Math.floor(Math.random() * airportsInCountry.length)];
+    } while (from === to);
+  }
+  else if (countryCount === 2) {
+    const [countryA, countryB] = countries; 
+    const airportsA = filteredAirports.filter(a => a.country === countryA);
+    const airportsB = filteredAirports.filter(a => a.country === countryB);
+    const isFromA = Math.random() < 0.5;
+    const fromAirports = isFromA ? airportsA : airportsB;
+    const toAirports = isFromA ? airportsB : airportsA;
+    from = fromAirports[Math.floor(Math.random() * fromAirports.length)];
+    to = toAirports[Math.floor(Math.random() * toAirports.length)];
+  }
+  else {
+    alert('请选择最多2个国家来生成航线！');
+    return;
+  }
+ 
+      // 更新界面
+      document.getElementById('routeInfo').innerHTML = `
+        <div class="airport">
+          <div class="airport-title">🛫 出发机场: ${from.name}</div>
+          <div class="airport-code">ICAO: ${from.icao} | IATA: ${from.iata}</div>
+          <div class="airport-location">📍 ${from.city}, ${from.country}</div>
+        </div>
+        <div style="text-align: center; margin: 10px 0; font-size: 24px;">✈️</div>
+        <div class="airport">
+          <div class="airport-title">🛬 到达机场: ${to.name}</div>
+          <div class="airport-code">ICAO: ${to.icao} | IATA: ${to.iata}</div>
+          <div class="airport-location">📍 ${to.city}, ${to.country}</div>
+        </div>
+      `;
+      
+      // 在地图上绘制航线
+      drawRouteOnMap(from, to);
+    }
+
+    // 绘制自定义航线
+    function drawCustomRoute() {
+      const fromSelect = document.getElementById('fromAirport');
+      const toSelect = document.getElementById('toAirport');
+      
+      const fromIcao = fromSelect.value;
+      const toIcao = toSelect.value;
+      
+      if (!fromIcao || !toIcao) {
+        alert('请选择出发和到达机场！');
+        return;
+      }
+      
+      if (fromIcao === toIcao) {
+        alert('出发和到达机场不能相同！');
+        return;
+      }
+      
+      const from = airports.find(a => a.icao === fromIcao);
+      const to = airports.find(a => a.icao === toIcao);
+      
+      if (!from || !to) {
+        alert('找不到指定的机场！');
+        return;
+      }
+      
+      currentRoute = { from, to };
+      
+      // 更新界面
+      document.getElementById('routeInfo').innerHTML = `
+        <div class="airport">
+          <div class="airport-title">🛫 出发机场: ${from.name}</div>
+          <div class="airport-code">ICAO: ${from.icao} | IATA: ${from.iata}</div>
+          <div class="airport-location">📍 ${from.city}, ${from.country}</div>
+        </div>
+        <div style="text-align: center; margin: 10px 0; font-size: 24px;">✈️</div>
+        <div class="airport">
+          <div class="airport-title">🛬 到达机场: ${to.name}</div>
+          <div class="airport-code">ICAO: ${to.icao} | IATA: ${to.iata}</div>
+          <div class="airport-location">📍 ${to.city}, ${to.country}</div>
+        </div>
+      `;
+      
+      // 在地图上绘制航线
+      drawRouteOnMap(from, to);
+    }
+
+    // 交换机场
+    function swapAirports() {
+      const fromSelect = document.getElementById('fromAirport');
+      const toSelect = document.getElementById('toAirport');
+      
+      const temp = fromSelect.value;
+      fromSelect.value = toSelect.value;
+      toSelect.value = temp;
+    }
+
+    
+
+
+
+
+    // 切换标签页
+    function setupTabSwitching() {
+      const tabs = document.querySelectorAll('.tab');
+      const tabContents = document.querySelectorAll('.tab-content');
+      
+      tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          // 移除所有active类
+          tabs.forEach(t => t.classList.remove('active'));
+          tabContents.forEach(c => c.classList.remove('active'));
+          
+          // 添加active类到当前标签
+          tab.classList.add('active');
+          const tabId = tab.getAttribute('data-tab');
+          document.getElementById(`${tabId}-tab`).classList.add('active');
+        });
+      });
+    }
+
+    // 初始化
+    document.addEventListener('DOMContentLoaded', () => {
+      // 绑定抽签按钮事件
+      document.getElementById('drawRouteBtn').addEventListener('click', drawRandomRoute);
+      
+      // 绑定自定义航线按钮事件
+      document.getElementById('drawCustomRouteBtn').addEventListener('click', drawCustomRoute);
+      
+      // 绑定交换机场按钮事件
+      document.getElementById('swapAirportsBtn').addEventListener('click', swapAirports);
+      
+      // 绑定搜索框事件
+      document.getElementById('searchAirport').addEventListener('input', (e) => {
+        renderAirportList(e.target.value);
+      });
+      
+
+      
+      // 设置标签页切换
+      setupTabSwitching();
+      
+      // 初始渲染
+      renderAirportList();
+      renderAirportSelects();
+      renderCountryCheckboxes();
+    });          
+  </script>
+</body>
+</html>
